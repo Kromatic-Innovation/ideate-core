@@ -73,6 +73,14 @@ Validate the packaging any time without publishing by running
 `npm publish --dry-run` locally. (The release workflow runs only on a `v*` tag
 push — there is no manual `workflow_dispatch` / `dry_run` trigger.)
 
+**GitHub Releases for older tags.** The release workflow creates the GitHub
+Release for each new tag. Tags cut before that job existed can be backfilled with
+`scripts/backfill-github-releases.sh`: it creates a Release for every `v*` tag
+that lacks one (oldest first, body from that version's `CHANGELOG.md` section,
+only the highest tag marked Latest) and skips tags already released, so a rerun
+is a no-op. Preview with `--dry-run` first. The script is maintainer tooling and
+is not shipped in the npm package.
+
 **Rolling back a bad release.** npm forbids re-publishing a version once
 unpublished, and unpublish is only allowed within 72 hours of publish. So
 **prefer deprecation** over unpublish: `npm deprecate ideate-core@<version> "<reason — e.g. superseded by <next-version>>"`

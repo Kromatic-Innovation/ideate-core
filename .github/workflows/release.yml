@@ -1,67 +1,38 @@
 name: Release
 
-# ⚠️  CANONICAL TEMPLATE — DO NOT HAND-EDIT PER REPO.
+# Generated from a shared template; do not hand-edit. This file is
+# maintained by the project maintainers, and edits made here are overwritten
+# by the next sync.
 #
-# This is the single source of truth for `release.yml` (npm publish) across
-# every Internal Platform repo that publishes to npm (registry
-# `publishingScheme: npm` — currently ideate-core / panelist /
-# aux-comprehension-test).
-# It is versioned in code-workspace-config at `templates/release-npm.yml` and
-# synced into each npm repo by `scripts/sync_promote_workflows.py` (mirror of
-# `derive_repo_configs.py` / the `promote-main.yml` sync).
+# This is the `release.yml` that publishes an npm package: it verifies the
+# tag, builds and tests, publishes with npm Trusted Publishing (OIDC), then
+# creates the matching GitHub Release object for the tag, using that
+# version's own `CHANGELOG.md` section as the body. Without that last step the
+# Releases tab drifts behind the registry: a repo can advertise an old version
+# as "Latest" while npm serves a newer one.
 #
-# THIS COPY IS GENERATED. If you are reading this in a consumer repo, do not
-# hand-edit it — the next sync overwrites any local change with canonical
-# content again. Edit `templates/release-npm.yml` in code-workspace-config
-# instead.
+# ─── Why a synced copy, not a cross-repo reusable workflow ───────────────────
 #
-# Enforcement is PRODUCER-SIDE, in cwc, not in this consumer repo:
-#   `code-workspace-config/.github/workflows/promote-workflow-drift.yml`
-#   (`--check --workflow release-npm`) reports divergence between a repo's
-#   committed copy and this canonical content, but that check only inspects
-#   npm-publisher repos that happen to be checked out alongside cwc — it does
-#   not run in this repo's own CI and has no visibility into this copy from
-#   here. In cwc's own (single-repo) CI it inspects zero repos by design; a
-#   full-workspace `--check` is what actually catches drift in ideate-core /
-#   panelist / aux-comprehension-test. If this file has drifted, the fix is a re-sync
-#   from cwc, never a local edit.
+# A reusable `workflow_call` hosted in a separate private repository cannot be
+# called from public repositories: dispatch fails with `workflow was not found`
+# (an access failure, not a missing file). Granting public repos runtime access
+# into a private repository is a security-posture change, not a config tweak.
+# So the publish steps live inline in each repo's own `release.yml`, kept in
+# step by a sync from one shared template:
 #
-# To change the npm publish flow, edit THIS template and re-run the sync
-# script — never hand-edit a repo's `.github/workflows/release.yml`.
-#
-# After the npm publish, this workflow also creates the GitHub Release object
-# for the tag, using that version's own `CHANGELOG.md` section as the body
-# (tickle-stick#184). Without it the Releases tab drifts behind the registry:
-# tickle-stick advertised v0.5.0 as "Latest" while npm served 0.6.3.
-# cwc#1559 / cwc#1439. End home: cron-fleet (rides cwc#1107).
-#
-# ─── Why template-and-sync, not a cross-repo reusable workflow ───────────────
-#
-# The earlier design (cwc#1439) centralised these steps into a reusable
-# `workflow_call` in cwc referenced at runtime as
-# `Kromatic-Innovation/code-workspace-config/.github/workflows/npm-oidc-publish.yml@main`.
-# That CANNOT work: cwc is a PRIVATE repo with `actions/permissions/access`
-# = `none`, while every consumer (ideate-core / panelist / tickle-stick) is
-# PUBLIC. tickle-stick#111 proved it — the migration merged, passed PR CI, and
-# then failed at dispatch with `workflow was not found` (an access failure, not
-# a missing file). Granting four public repos runtime access into the private
-# governance repo is a security-posture change, not a config tweak. So instead
-# we template-and-sync, exactly like `promote-main.yml` (cwc#1468):
-#
-#   - No cross-repo runtime access → public/private visibility is irrelevant.
+#   - No cross-repo runtime access, so public/private visibility is irrelevant.
 #   - No new private-repo exposure.
 #   - No OIDC caller ambiguity. npm Trusted Publishing validates the CALLING
 #     workflow's filename, so keeping the publish inline in each repo's own
 #     `release.yml` keeps the existing Trusted Publisher configuration valid.
 #
-# The trade-off (each repo carries a copy) is made safe by the drift-check —
-# the same trade the fleet already accepted for `promote-main.yml`.
+# The trade-off (each repo carries a copy) is made safe by a drift check that
+# reports any repo whose committed copy diverges from the template.
 #
 # This template is repo-agnostic: `npm publish` reads the package name from the
 # repo's own `package.json`, and Trusted Publishing keys on the `release.yml`
 # filename (identical across every repo), so the same bytes publish the correct
-# package in whichever repo they land in. Authored from tickle-stick's
-# known-good inline `release.yml` (the v0.6.x publisher).
+# package in whichever repo they land in.
 #
 # Actions pinned to full commit SHAs (not mutable tags). A compromised
 # maintainer of any upstream action can retag `v6`/`release/v1`/etc. and
@@ -126,9 +97,9 @@ jobs:
         with:
           node-version: 22
 
-      # Gap 2 (cwc#1821): the tag was never checked against package.json, so
-      # tagging `v9.9.9` on a tree whose manifest says `0.3.1` published `0.3.1`
-      # under a `v9.9.9` tag. Fail the release when the tag name (minus its
+      # The tag was never checked against package.json, so tagging `v9.9.9` on
+      # a tree whose manifest says `0.3.1` published `0.3.1` under a `v9.9.9`
+      # tag. Fail the release when the tag name (minus its
       # leading `v`) disagrees with the manifest version. Repo-agnostic — reads
       # the version from whichever package.json is checked out.
       - name: Verify tag matches package.json version
@@ -142,7 +113,7 @@ jobs:
           fi
           echo "OK: tag '${GITHUB_REF_NAME}' matches package.json version '${PKG_VERSION}'."
 
-      # Gap 3 (cwc#1821): `on: push: tags: "v*"` fires from ANY ref, so a tag on
+      # `on: push: tags: "v*"` fires from ANY ref, so a tag on
       # an unmerged feature branch would publish to public npm without the code
       # ever reaching develop or CI. Constraining the trigger to a branch is not
       # possible for tag pushes, so we assert the stronger property directly: the
@@ -164,14 +135,14 @@ jobs:
 
       # `--if-present` so the SAME bytes work for a `tsc` package (runs the
       # build) and a build-less pure-ESM package (a no-op, exit 0) alike.
-      # ideate-core and panelist declare no `build` script — an unconditional
-      # `npm run build` fails them with `Missing script: "build"`. Byte-match
-      # is what the drift-check asserts, so the conditional lives in the
-      # canonical template, never as a per-repo stub build script. cwc#1590.
+      # Some packages declare no `build` script — an unconditional
+      # `npm run build` fails them with `Missing script: "build"`. This file
+      # is kept byte-identical across repos, so the conditional lives in the
+      # template, never as a per-repo stub build script.
       - name: Build
         run: npm run build --if-present
 
-      # Gap 1 (cwc#1821): the release published with NO test step, so provenance
+      # The release used to publish with NO test step, so provenance
       # signed a broken-but-untested artifact with a trusted identity — and npm
       # forbids re-publishing an unpublished version (unpublish only within 72h).
       # `--if-present` mirrors the Build step above: a repo WITH a test script
@@ -271,12 +242,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # Gap 4 (tickle-stick#184): the tag was published to npm but no GitHub
-      # Release object was ever created, so a repo's Releases tab kept showing
-      # whichever old version last got one by hand. tickle-stick sat
-      # advertising v0.5.0 as "Latest" while npm correctly served 0.6.3 — two
-      # public surfaces disagreeing about the current version, with the staler
-      # one being the more prominent for anyone browsing the repo.
+      # The tag was published to npm but no GitHub Release object was ever
+      # created, so a repo's Releases tab kept showing whichever old version
+      # last got one by hand — advertising an older version as "Latest" while
+      # npm correctly served a newer one. Two public surfaces disagreeing about
+      # the current version, with the staler one being the more prominent for
+      # anyone browsing the repo.
       #
       # Runs AFTER the publish, deliberately: the npm publish IS the release.
       # A Release object created before a failed publish would advertise a

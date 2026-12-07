@@ -5,6 +5,13 @@ on:
     branches: [develop, main]
   pull_request:
     branches: [develop]
+  # GitHub merge queue: "CI Required" must also report on queue test batches,
+  # or a required-check queue waits until its timeout. No step here reads
+  # PR-only context (head_ref, pull_request.*, base_ref diffs) and there is no
+  # concurrency group, so no merge_group guards are needed. Pinned by
+  # scripts/ci-merge-group-trigger.test.mjs.
+  merge_group:
+    types: [checks_requested]
 
 jobs:
   ci:

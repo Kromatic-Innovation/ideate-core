@@ -19,6 +19,16 @@ the [release workflow](.github/workflows/release.yml) to publish to public npm.
 
 ## [Unreleased]
 
+### Changed
+
+- **CI: `CI Required` now also runs on merge-queue batches
+  (ideate-core#230).** `.github/workflows/ci.yml` triggers on
+  `merge_group: types: [checks_requested]`, so `develop` can require a merge
+  queue without queued PRs waiting on a check that never reports. No step reads
+  PR-only context and the workflow has no concurrency group, so nothing needed a
+  merge-group guard. `scripts/ci-merge-group-trigger.test.mjs` pins the trigger,
+  the guard rule and the concurrency rule.
+
 ## [0.6.0] - 2026-09-11
 
 ### Removed

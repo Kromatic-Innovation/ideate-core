@@ -58,6 +58,6 @@
     "node": ">=20"
   },
   "devDependencies": {
-    "prettier": "^3.10.2"
+    "prettier": "^3.10.3"
   }
 }

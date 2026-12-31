@@ -13,6 +13,10 @@ on:
   merge_group:
     types: [checks_requested]
 
+# Least privilege: the job only checks out the repository and runs local checks.
+permissions:
+  contents: read
+
 jobs:
   ci:
     name: CI Required

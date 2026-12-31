@@ -30,6 +30,9 @@ the [release workflow](.github/workflows/release.yml) to publish to public npm.
   PR-only context and the workflow has no concurrency group, so nothing needed a
   merge-group guard. `scripts/ci-merge-group-trigger.test.mjs` pins the trigger,
   the guard rule and the concurrency rule.
+- **CI: `ci.yml` now sets explicit `GITHUB_TOKEN` permissions
+  (ideate-core#241).** A workflow-level `permissions: contents: read` applies to
+  every job in the file.
 
 ## [0.6.0] - 2026-09-11
 

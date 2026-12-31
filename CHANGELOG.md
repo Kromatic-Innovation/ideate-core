@@ -21,6 +21,8 @@ the [release workflow](.github/workflows/release.yml) to publish to public npm.
 
 ### Changed
 
+- **Tightened a text-parsing pattern in `extractCandidates` (ideate-core#242).**
+  The fence pattern is simpler; parsing results are unchanged.
 - **CI: `CI Required` now also runs on merge-queue batches
   (ideate-core#230).** `.github/workflows/ci.yml` triggers on
   `merge_group: types: [checks_requested]`, so `develop` can require a merge
